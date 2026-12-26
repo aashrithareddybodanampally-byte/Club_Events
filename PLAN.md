@@ -92,7 +92,7 @@ Other reads and writes use the Supabase client under row-level security.
 
 ## 6. Phases
 
-Status: Phase 1 complete.
+Status: Phase 2 implemented (awaiting manual browser check at 375px and desktop width).
 
 ### Phase 1: Codebase setup
 **Goal:** an empty app that runs and tests.
@@ -106,11 +106,11 @@ Status: Phase 1 complete.
 ### Phase 2: Core layout and UI
 **Goal:** every screen is clickable with sample data.
 **Files:** `src/app/{login,dashboard,admin,tasks,payments}/page.tsx`, `src/app/tasks/[id]/page.tsx`, all `src/components/*.tsx`, `src/lib/mock.ts`
-- [ ] Navigation for phone and desktop
-- [ ] Dashboard with progress per portfolio
-- [ ] Admin forms for portfolios and invites
-- [ ] Task list and detail screens
-- [ ] Payment upload and results table
+- [x] Navigation for phone and desktop
+- [x] Dashboard with progress per portfolio
+- [x] Admin forms for portfolios and invites
+- [x] Task list and detail screens
+- [x] Payment upload and results table
 
 **Verify:** `npm run dev`, open each page at 375px and desktop width. No sideways scrolling; sample data shows.
 
