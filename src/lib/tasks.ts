@@ -38,6 +38,8 @@ export interface TaskRow {
   status: TaskStatus;
   needs_chair_approval: boolean;
   blocked_by: string | null;
+  submission_file_path: string | null;
+  submission_link: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -50,6 +52,7 @@ export interface TaskUpdateRow {
   author_id: string;
   comment: string;
   file_path: string | null;
+  link: string | null;
   from_status: TaskStatus | null;
   to_status: TaskStatus | null;
   created_at: string;

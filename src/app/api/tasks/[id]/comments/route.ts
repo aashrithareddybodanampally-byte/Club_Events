@@ -70,7 +70,7 @@ export async function POST(
         author_id: user.id,
         comment,
       })
-      .select("id, task_id, club_id, author_id, comment, file_path, from_status, to_status, created_at")
+      .select("id, task_id, club_id, author_id, comment, file_path, link, from_status, to_status, created_at")
       .single();
 
     if (error) {

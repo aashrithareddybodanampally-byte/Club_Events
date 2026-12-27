@@ -74,7 +74,7 @@ Other reads and writes use the Supabase client under row-level security.
 .
 ├── PLAN.md
 ├── .env.example
-├── supabase/migrations/  0001_core.sql  0002_tasks.sql  0003_payments.sql
+├── supabase/migrations/  0001_core.sql  0002_tasks.sql  0003_approval.sql  0004_payments.sql
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx  page.tsx  globals.css
@@ -92,7 +92,7 @@ Other reads and writes use the Supabase client under row-level security.
 
 ## 6. Phases
 
-Status: Phase 3b implemented (lint, 22 tests in `tests/permissions.test.ts`, and build pass; awaiting `0002_tasks.sql` run in Supabase SQL editor and manual chair/lead/coordinator check).
+Status: Phase 4a implemented (lint, 31 tests across `tests/permissions.test.ts` and `tests/workflow.test.ts`, and build pass; awaiting `0003_approval.sql` run in Supabase SQL editor and manual approval/handoff check).
 
 ### Phase 1: Codebase setup
 **Goal:** an empty app that runs and tests.
@@ -148,7 +148,7 @@ Status: Phase 3b implemented (lint, 22 tests in `tests/permissions.test.ts`, and
 
 ### Phase 4b: Payment verification
 **Goal:** the treasurer sees which claims match the statement.
-**Files:** `supabase/migrations/0003_payments.sql`, `src/lib/{parse,ocr,match}.ts`, `src/app/api/payments/{batch,match}/route.ts`, `src/app/api/payments/[id]/route.ts`, `src/app/payments/page.tsx`, `tests/match.test.ts`
+**Files:** `supabase/migrations/0004_payments.sql`, `src/lib/{parse,ocr,match}.ts`, `src/app/api/payments/{batch,match}/route.ts`, `src/app/api/payments/[id]/route.ts`, `src/app/payments/page.tsx`, `tests/match.test.ts`
 - [ ] Upload sheet and screenshots to private storage
 - [ ] Read the statement in the browser; save only UTR, amount, date
 - [ ] OCR the screenshots

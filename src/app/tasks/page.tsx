@@ -69,7 +69,7 @@ async function TasksContent() {
     supabase
       .from("tasks")
       .select(
-        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, submission_file_path, submission_link, created_by, created_at, updated_at"
       )
       .eq("club_id", club.id)
       .order("created_at", { ascending: false }),
@@ -87,7 +87,8 @@ async function TasksContent() {
         <h1 className="text-lg font-semibold text-rose-900">Could not load tasks</h1>
         <p className="text-sm text-rose-800">{loadError}</p>
         <p className="text-xs text-rose-700">
-          Make sure you have run <code className="font-mono">supabase/migrations/0002_tasks.sql</code> in the Supabase SQL editor.
+          Make sure you have run <code className="font-mono">supabase/migrations/0002_tasks.sql</code> and{" "}
+          <code className="font-mono">supabase/migrations/0003_approval.sql</code> in the Supabase SQL editor.
         </p>
       </div>
     );

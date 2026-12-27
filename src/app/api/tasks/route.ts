@@ -23,7 +23,7 @@ export async function GET() {
     const { data, error } = await supabase
       .from("tasks")
       .select(
-        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, submission_file_path, submission_link, created_by, created_at, updated_at"
       )
       .eq("club_id", membership!.clubId)
       .order("created_at", { ascending: false });
@@ -117,6 +117,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (needsChairApproval && membership.role !== "chair") {
+      return NextResponse.json(
+        { error: "Only the chair can require chair approval." },
+        { status: 403 }
+      );
+    }
+
     const supabase = await createServerSupabaseClient();
 
     // Verify assignee eligibility server-side (and database trigger enforces again).
@@ -150,6 +157,13 @@ export async function POST(request: NextRequest) {
                 : "Assignee must be an active member of your club.",
           },
           { status: 403 }
+        );
+      }
+
+      if (needsChairApproval && assigneeContext?.role === "chair") {
+        return NextResponse.json(
+          { error: "A task assigned to the chair cannot require chair approval." },
+          { status: 400 }
         );
       }
     }
@@ -207,7 +221,7 @@ export async function POST(request: NextRequest) {
         created_by: user.id,
       })
       .select(
-        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, submission_file_path, submission_link, created_by, created_at, updated_at"
       )
       .single();
 

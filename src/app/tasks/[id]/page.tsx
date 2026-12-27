@@ -59,7 +59,7 @@ async function TaskDetailLoader({
       supabase
         .from("tasks")
         .select(
-          "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+          "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, submission_file_path, submission_link, created_by, created_at, updated_at"
         )
         .eq("id", id)
         .eq("club_id", club.id)
@@ -67,7 +67,7 @@ async function TaskDetailLoader({
       supabase
         .from("task_updates")
         .select(
-          "id, task_id, club_id, author_id, comment, file_path, from_status, to_status, created_at"
+          "id, task_id, club_id, author_id, comment, file_path, link, from_status, to_status, created_at"
         )
         .eq("task_id", id)
         .eq("club_id", club.id)
@@ -92,7 +92,7 @@ async function TaskDetailLoader({
       supabase
         .from("tasks")
         .select(
-          "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+          "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, submission_file_path, submission_link, created_by, created_at, updated_at"
         )
         .eq("club_id", club.id)
         .order("created_at", { ascending: false }),
@@ -138,15 +138,49 @@ async function TaskDetailLoader({
     );
   }
 
+  const task = taskRes.data as TaskRow;
+  const allTasks = (allTasksRes.data ?? []) as TaskRow[];
+  const blockerTask = task.blocked_by
+    ? allTasks.find((t) => t.id === task.blocked_by)
+    : undefined;
+
+  const signFile = async (path: string | null): Promise<string | null> => {
+    if (!path) return null;
+    const { data, error } = await supabase.storage
+      .from("task-files")
+      .createSignedUrl(path, 3600);
+    if (error || !data?.signedUrl) return null;
+    return data.signedUrl;
+  };
+
+  const [submissionFileUrl, blockerFileUrl] = await Promise.all([
+    signFile(task.submission_file_path),
+    blockerTask && blockerTask.status === "approved"
+      ? signFile(blockerTask.submission_file_path)
+      : Promise.resolve(null),
+  ]);
+
+  const blockerProof =
+    blockerTask && blockerTask.status === "approved"
+      ? {
+          taskId: blockerTask.id,
+          title: blockerTask.title,
+          fileUrl: blockerFileUrl,
+          link: blockerTask.submission_link,
+        }
+      : null;
+
   return (
     <TaskDetailClient
       actor={membership}
-      initialTask={taskRes.data as TaskRow}
+      initialTask={task}
       initialUpdates={(updatesRes.data ?? []) as TaskUpdateRow[]}
       events={(eventsRes.data ?? []) as ClubEventRow[]}
       portfolios={(portfoliosRes.data ?? []) as PortfolioRow[]}
       members={normalizeMemberRows(membersRes.data ?? [])}
-      allTasks={(allTasksRes.data ?? []) as TaskRow[]}
+      allTasks={allTasks}
+      submissionFileUrl={submissionFileUrl}
+      blockerProof={blockerProof}
     />
   );
 }

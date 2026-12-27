@@ -10,15 +10,6 @@ import {
 } from "@/lib/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 
-const VALID_STATUSES: readonly TaskStatus[] = [
-  "todo",
-  "in_progress",
-  "submitted",
-  "lead_approved",
-  "approved",
-  "changes_requested",
-];
-
 function hasKey(obj: Record<string, unknown>, ...keys: string[]): boolean {
   return keys.some((key) => Object.prototype.hasOwnProperty.call(obj, key));
 }
@@ -45,12 +36,19 @@ export async function PATCH(
     }
 
     const payload = (body ?? {}) as Record<string, unknown>;
+    if (hasKey(payload, "status")) {
+      return NextResponse.json(
+        { error: "Use POST /api/tasks/[id]/status to change task status." },
+        { status: 400 }
+      );
+    }
+
     const supabase = await createServerSupabaseClient();
 
     const { data: existing } = await supabase
       .from("tasks")
       .select(
-        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by"
+        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, submission_file_path, submission_link"
       )
       .eq("id", id)
       .eq("club_id", membership.clubId)
@@ -126,15 +124,6 @@ export async function PATCH(
       dbUpdate.due = rawDue;
     }
 
-    if (hasKey(payload, "status")) {
-      const status = typeof payload.status === "string" ? payload.status : "";
-      if (!(VALID_STATUSES as readonly string[]).includes(status)) {
-        return NextResponse.json({ error: "Invalid task status." }, { status: 400 });
-      }
-      patch.status = status as TaskStatus;
-      dbUpdate.status = status;
-    }
-
     if (hasKey(payload, "needsChairApproval", "needs_chair_approval")) {
       const flag = Boolean(payload.needsChairApproval ?? payload.needs_chair_approval);
       patch.needsChairApproval = flag;
@@ -184,6 +173,7 @@ export async function PATCH(
         portfolioId: existing.portfolio_id,
         assigneeId: existing.assignee_id,
         status: existing.status as TaskStatus,
+        needsChairApproval: Boolean(existing.needs_chair_approval),
       },
       patch,
       nextAssignee,
@@ -203,7 +193,7 @@ export async function PATCH(
       .eq("id", id)
       .eq("club_id", membership.clubId)
       .select(
-        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, submission_file_path, submission_link, created_by, created_at, updated_at"
       )
       .single();
 

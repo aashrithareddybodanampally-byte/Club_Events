@@ -202,6 +202,8 @@ export interface TaskPermissionTarget {
   portfolioId: string;
   assigneeId: string | null;
   status: TaskStatus;
+  assigneeRole?: Role | null;
+  needsChairApproval?: boolean;
 }
 
 export interface TaskEditPatch {
@@ -265,6 +267,7 @@ export function canEditTaskFields(
   task: TaskPermissionTarget
 ): boolean {
   if (!isActiveMember(actor, task.clubId)) return false;
+  if (task.status === "approved" && actor!.role !== "chair") return false;
   if (actor!.role === "chair") return true;
   if (actor!.role === "lead") {
     return Boolean(actor!.portfolioId && actor!.portfolioId === task.portfolioId);
@@ -310,11 +313,50 @@ export function checkTaskPatchPermission(params: {
     return { ok: false, reason: "You are not an active member of this club." };
   }
 
+  if (task.status === "approved" && actor!.role !== "chair") {
+    return {
+      ok: false,
+      reason: "Leads and coordinators cannot edit approved tasks.",
+    };
+  }
+
+  if (
+    patch.needsChairApproval !== undefined &&
+    actor!.role !== "chair"
+  ) {
+    return {
+      ok: false,
+      reason: "Only the chair can change whether chair approval is required.",
+    };
+  }
+
+  const targetAssigneeRole =
+    patch.assigneeId !== undefined
+      ? nextAssignee?.role ?? null
+      : task.assigneeRole ?? null;
+  if (patch.needsChairApproval === true && targetAssigneeRole === "chair") {
+    return {
+      ok: false,
+      reason: "A task assigned to the chair cannot require chair approval.",
+    };
+  }
+  if (
+    patch.assigneeId !== undefined &&
+    targetAssigneeRole === "chair" &&
+    patch.needsChairApproval !== false &&
+    task.needsChairApproval === true
+  ) {
+    return {
+      ok: false,
+      reason: "A task assigned to the chair cannot require chair approval.",
+    };
+  }
+
   const changedStatus = patch.status !== undefined && patch.status !== task.status;
   if (changedStatus && (!isPhase3bStatus(task.status) || !isPhase3bStatus(patch.status!))) {
     return {
       ok: false,
-      reason: "Submit, approval, and handoff transitions arrive in Phase 4a.",
+      reason: "Use the task status workflow endpoint to change status.",
     };
   }
 

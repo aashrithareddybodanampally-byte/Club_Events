@@ -65,8 +65,33 @@ export default function TaskForm({
     return true;
   });
 
+  const selectedAssignee = eligibleMembers.find((m) => m.user_id === assigneeId);
+  const assigneeIsChair = selectedAssignee?.role === "chair";
+  const isChairActor = actorRole === "chair";
+
+  const descendantIds = new Set<string>();
+  if (initialTask) {
+    let frontier = [initialTask.id];
+    while (frontier.length > 0) {
+      const next: string[] = [];
+      for (const t of existingTasks) {
+        if (
+          t.blocked_by &&
+          frontier.includes(t.blocked_by) &&
+          !descendantIds.has(t.id)
+        ) {
+          descendantIds.add(t.id);
+          next.push(t.id);
+        }
+      }
+      frontier = next;
+    }
+  }
+
   const eligibleBlockers = existingTasks.filter(
-    (t) => !initialTask || t.id !== initialTask.id
+    (t) =>
+      (!initialTask || t.id !== initialTask.id) &&
+      !descendantIds.has(t.id)
   );
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -84,19 +109,23 @@ export default function TaskForm({
           : "/api/tasks";
       const method = mode === "edit" ? "PATCH" : "POST";
 
+      const payload: Record<string, unknown> = {
+        title: cleanTitle,
+        description: description.trim(),
+        eventId,
+        portfolioId,
+        assigneeId: assigneeId || null,
+        due: due || null,
+        blockedBy: blockedBy || null,
+      };
+      if (isChairActor) {
+        payload.needsChairApproval = assigneeIsChair ? false : needsChairApproval;
+      }
+
       const response = await fetch(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: cleanTitle,
-          description: description.trim(),
-          eventId,
-          portfolioId,
-          assigneeId: assigneeId || null,
-          due: due || null,
-          blockedBy: blockedBy || null,
-          needsChairApproval,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = (await response.json()) as { task?: TaskRow; error?: string };
@@ -231,7 +260,12 @@ export default function TaskForm({
           <select
             id="task-assignee"
             value={assigneeId}
-            onChange={(e) => setAssigneeId(e.target.value)}
+            onChange={(e) => {
+              const nextAssignee = e.target.value;
+              setAssigneeId(nextAssignee);
+              const member = eligibleMembers.find((m) => m.user_id === nextAssignee);
+              if (member?.role === "chair") setNeedsChairApproval(false);
+            }}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
           >
             <option value="">Unassigned</option>
@@ -258,7 +292,7 @@ export default function TaskForm({
 
         <div className="sm:col-span-2">
           <label htmlFor="task-blocked" className="block text-sm font-medium text-slate-700">
-            Handoff dependency (optional, enforced in Phase 4a)
+            Handoff dependency (optional — unlocks when that task is approved)
           </label>
           <select
             id="task-blocked"
@@ -276,15 +310,29 @@ export default function TaskForm({
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          checked={needsChairApproval}
-          onChange={(e) => setNeedsChairApproval(e.target.checked)}
-          className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-        />
-        Require chair approval after lead review (enforced in Phase 4a)
-      </label>
+      {isChairActor ? (
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={assigneeIsChair ? false : needsChairApproval}
+            disabled={assigneeIsChair}
+            onChange={(e) => setNeedsChairApproval(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 disabled:opacity-50"
+          />
+          Require chair approval after lead review
+          {assigneeIsChair && (
+            <span className="text-xs text-slate-500">
+              (not allowed for tasks assigned to the chair)
+            </span>
+          )}
+        </label>
+      ) : (
+        initialTask?.needs_chair_approval && (
+          <p className="text-xs text-slate-500">
+            Chair approval is required for this task (set by the chair).
+          </p>
+        )
+      )}
 
       {error && (
         <p

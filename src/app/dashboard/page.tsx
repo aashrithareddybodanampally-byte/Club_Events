@@ -12,6 +12,7 @@ import {
   type PortfolioRow,
   type TaskRow,
 } from "@/lib/tasks";
+import { checkWorkflowTransition, type WorkflowTaskState } from "@/lib/workflow";
 
 async function DashboardContent() {
   const { user, membership, club } = await getSessionClubContext();
@@ -99,7 +100,7 @@ async function DashboardContent() {
     supabase
       .from("tasks")
       .select(
-        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, submission_file_path, submission_link, created_by, created_at, updated_at"
       )
       .eq("club_id", club.id)
       .order("created_at", { ascending: false }),
@@ -119,7 +120,8 @@ async function DashboardContent() {
         </h1>
         <p className="text-sm text-rose-800">{loadError}</p>
         <p className="text-xs text-rose-700">
-          Make sure you have run <code className="font-mono">supabase/migrations/0002_tasks.sql</code> in the Supabase SQL editor.
+          Make sure you have run <code className="font-mono">supabase/migrations/0002_tasks.sql</code> and{" "}
+          <code className="font-mono">supabase/migrations/0003_approval.sql</code> in the Supabase SQL editor.
         </p>
       </div>
     );
@@ -129,6 +131,38 @@ async function DashboardContent() {
   const portfolios = (portfoliosRes.data ?? []) as PortfolioRow[];
   const members = normalizeMemberRows(membersRes.data ?? []);
   const tasks = (tasksRes.data ?? []) as TaskRow[];
+
+  const pendingApprovals = tasks.filter((task) => {
+    if (task.status !== "submitted" && task.status !== "lead_approved") return false;
+    const taskAssignee = task.assignee_id
+      ? members.find((m) => m.user_id === task.assignee_id)
+      : undefined;
+    const blocker = task.blocked_by
+      ? tasks.find((t) => t.id === task.blocked_by)
+      : undefined;
+    const state: WorkflowTaskState = {
+      clubId: task.club_id,
+      portfolioId: task.portfolio_id,
+      assigneeId: task.assignee_id,
+      assigneeRole: taskAssignee?.role ?? null,
+      status: task.status,
+      needsChairApproval: task.needs_chair_approval,
+      blockedBy: task.blocked_by,
+      blockerStatus: blocker?.status ?? null,
+    };
+    return (
+      checkWorkflowTransition({
+        actor: membership,
+        task: state,
+        toStatus: "lead_approved",
+      }).ok ||
+      checkWorkflowTransition({
+        actor: membership,
+        task: state,
+        toStatus: "approved",
+      }).ok
+    );
+  });
 
   const todoCount = tasks.filter((t) => t.status === "todo").length;
   const inProgressCount = tasks.filter((t) => t.status === "in_progress").length;
@@ -203,7 +237,8 @@ async function DashboardContent() {
             Club overview
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Live task counts across portfolios. Approvals and payments stay queued for Phases 4a &amp; 4b.
+            Live task counts and approval queues across portfolios. Payments stay on
+            sample data until Phase 4b.
           </p>
         </div>
         <Link
@@ -213,6 +248,63 @@ async function DashboardContent() {
           View all tasks
         </Link>
       </header>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Pending approvals ({pendingApprovals.length})
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Submitted work waiting for your review.
+            </p>
+          </div>
+          <Link
+            href="/tasks"
+            className="text-xs font-medium text-slate-600 hover:text-slate-900"
+          >
+            View all tasks →
+          </Link>
+        </div>
+
+        {pendingApprovals.length === 0 ? (
+          <p className="mt-4 rounded-lg border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500">
+            No pending approvals for your role right now.
+          </p>
+        ) : (
+          <div className="mt-4 space-y-2.5">
+            {pendingApprovals.map((task) => {
+              const taskAssignee = task.assignee_id
+                ? members.find((m) => m.user_id === task.assignee_id)
+                : undefined;
+              const portfolio = portfolios.find((p) => p.id === task.portfolio_id);
+              const statusMeta = TASK_STATUS_META[task.status];
+              return (
+                <Link
+                  key={task.id}
+                  href={`/tasks/${task.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 transition-colors hover:bg-amber-50"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {task.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      {portfolio?.name ?? "Portfolio"} ·{" "}
+                      {taskAssignee?.name ?? "Unassigned"} ·{" "}
+                      {statusMeta.label}
+                      {task.needs_chair_approval ? " · chair approval" : ""}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-amber-900">
+                    Review →
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((stat) => (
