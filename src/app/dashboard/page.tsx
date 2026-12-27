@@ -2,138 +2,208 @@ import Link from "next/link";
 import { Suspense } from "react";
 import CreateClubForm from "@/components/CreateClubForm";
 import { getSessionClubContext } from "@/lib/auth";
+import { INITIAL_PAYMENTS } from "@/lib/mock";
+import { createServerSupabaseClient } from "@/lib/supabase-server";
 import {
-  getMemberById,
-  getPortfolioById,
-  INITIAL_EVENTS,
-  INITIAL_PAYMENTS,
-  INITIAL_PORTFOLIOS,
-  INITIAL_TASKS,
+  formatShortDate,
+  normalizeMemberRows,
   TASK_STATUS_META,
-} from "@/lib/mock";
+  type ClubEventRow,
+  type PortfolioRow,
+  type TaskRow,
+} from "@/lib/tasks";
 
-async function AccountStatusBanner() {
+async function DashboardContent() {
   const { user, membership, club } = await getSessionClubContext();
+  const sampleFlaggedPayments = INITIAL_PAYMENTS.filter(
+    (p) => p.status !== "verified"
+  ).length;
 
   if (!user) {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-slate-900">
-            Sign in to set up your club
-          </p>
-          <p className="text-xs text-slate-600">
-            Dashboard metrics below still show sample data until Phase 3b.
-          </p>
+      <div className="space-y-6">
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Dashboard
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+              Sign in to view your club overview
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Tasks, events, and portfolio progress load from your club once you sign in.
+            </p>
+          </div>
+          <Link
+            href="/login?next=/dashboard"
+            className="inline-flex w-fit shrink-0 items-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          >
+            Log in / Sign up
+          </Link>
         </div>
-        <Link
-          href="/login"
-          className="inline-flex w-fit shrink-0 items-center rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
-        >
-          Log in / Sign up
-        </Link>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium text-slate-500">Flagged payments (sample)</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
+                {sampleFlaggedPayments}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Payment verification stays on sample data until Phase 4b.
+              </p>
+            </div>
+            <Link
+              href="/payments"
+              className="text-xs font-medium text-slate-700 underline underline-offset-2"
+            >
+              View sample payments →
+            </Link>
+          </div>
+        </section>
       </div>
     );
   }
 
   if (!membership || !club) {
     return (
-      <CreateClubForm
-        title="Create your club"
-        description={`Signed in as ${user.email}. You are not in a club yet — create one to become its chair, or open an invite link from your chair.`}
-        redirectTo="/admin"
-      />
+      <div className="mx-auto max-w-xl space-y-6">
+        <CreateClubForm
+          title="Create your club"
+          description={`Signed in as ${user.email}. You are not in a club yet — create one to become its chair, or open an invite link from your chair.`}
+          redirectTo="/admin"
+        />
+      </div>
     );
   }
 
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-emerald-900">
-        Signed in to <span className="font-semibold">{club.name}</span> as{" "}
-        <span className="font-semibold">{membership.position || membership.role}</span>{" "}
-        ({membership.role}).
-        <span className="ml-1 text-xs text-emerald-800">
-          Task and payment figures below remain sample data until Phases 3b &amp; 4b.
-        </span>
-      </p>
-      {membership.role === "chair" && (
-        <Link
-          href="/admin"
-          className="shrink-0 text-xs font-semibold text-emerald-900 underline underline-offset-2"
-        >
-          Open Admin →
-        </Link>
-      )}
-    </div>
-  );
-}
+  const supabase = await createServerSupabaseClient();
+  const [eventsRes, portfoliosRes, membersRes, tasksRes] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, club_id, name, date, created_at")
+      .eq("club_id", club.id)
+      .order("date", { ascending: true, nullsFirst: false }),
+    supabase
+      .from("portfolios")
+      .select("id, club_id, name")
+      .eq("club_id", club.id)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("memberships")
+      .select(
+        "id, club_id, user_id, portfolio_id, role, position, active, profiles ( name, email )"
+      )
+      .eq("club_id", club.id)
+      .eq("active", true),
+    supabase
+      .from("tasks")
+      .select(
+        "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+      )
+      .eq("club_id", club.id)
+      .order("created_at", { ascending: false }),
+  ]);
 
-export default function DashboardPage() {
-  const totalTasks = INITIAL_TASKS.length;
-  const approvedTasks = INITIAL_TASKS.filter((t) => t.status === "approved").length;
-  const pendingApprovals = INITIAL_TASKS.filter(
-    (t) => t.status === "submitted" || t.status === "lead_approved"
-  );
-  const blockedTasks = INITIAL_TASKS.filter((t) => {
-    if (!t.blockedBy) return false;
-    const blocker = INITIAL_TASKS.find((b) => b.id === t.blockedBy);
-    return blocker && blocker.status !== "approved";
-  });
-  const flaggedPayments = INITIAL_PAYMENTS.filter((p) => p.status !== "verified").length;
+  const loadError =
+    eventsRes.error?.message ||
+    portfoliosRes.error?.message ||
+    membersRes.error?.message ||
+    tasksRes.error?.message;
 
-  const portfolioProgress = INITIAL_PORTFOLIOS.map((portfolio) => {
-    const tasks = INITIAL_TASKS.filter((t) => t.portfolioId === portfolio.id);
-    const done = tasks.filter((t) => t.status === "approved").length;
-    const inReview = tasks.filter(
-      (t) => t.status === "submitted" || t.status === "lead_approved"
-    ).length;
-    const percent = tasks.length === 0 ? 0 : Math.round((done / tasks.length) * 100);
-    return { portfolio, total: tasks.length, done, inReview, percent };
+  if (loadError) {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 space-y-2">
+        <h1 className="text-lg font-semibold text-rose-900">
+          Could not load dashboard data
+        </h1>
+        <p className="text-sm text-rose-800">{loadError}</p>
+        <p className="text-xs text-rose-700">
+          Make sure you have run <code className="font-mono">supabase/migrations/0002_tasks.sql</code> in the Supabase SQL editor.
+        </p>
+      </div>
+    );
+  }
+
+  const events = (eventsRes.data ?? []) as ClubEventRow[];
+  const portfolios = (portfoliosRes.data ?? []) as PortfolioRow[];
+  const members = normalizeMemberRows(membersRes.data ?? []);
+  const tasks = (tasksRes.data ?? []) as TaskRow[];
+
+  const todoCount = tasks.filter((t) => t.status === "todo").length;
+  const inProgressCount = tasks.filter((t) => t.status === "in_progress").length;
+  const myTasksCount = tasks.filter((t) => t.assignee_id === user.id).length;
+
+  const portfolioProgress = portfolios.map((portfolio) => {
+    const pTasks = tasks.filter((t) => t.portfolio_id === portfolio.id);
+    const inProgress = pTasks.filter((t) => t.status === "in_progress").length;
+    const lead = members.find(
+      (m) => m.portfolio_id === portfolio.id && m.role === "lead"
+    );
+    const percent =
+      pTasks.length === 0 ? 0 : Math.round((inProgress / pTasks.length) * 100);
+    return { portfolio, lead, total: pTasks.length, inProgress, percent };
   });
 
   const stats = [
     {
       label: "Total tasks",
-      value: `${approvedTasks}/${totalTasks}`,
-      detail: "Approved across all portfolios",
+      value: String(tasks.length),
+      detail: `${todoCount} to do · ${inProgressCount} in progress`,
       href: "/tasks",
     },
     {
-      label: "Pending approval",
-      value: String(pendingApprovals.length),
-      detail: "Waiting on lead or chair",
+      label: "Assigned to you",
+      value: String(myTasksCount),
+      detail: "Across all club events",
       href: "/tasks",
     },
     {
-      label: "Locked handoffs",
-      value: String(blockedTasks.length),
-      detail: "Waiting for upstream approval",
+      label: "Events",
+      value: String(events.length),
+      detail: events[0]
+        ? `Next: ${events[0].name}`
+        : "No events created yet",
       href: "/tasks",
     },
     {
       label: "Flagged payments",
-      value: String(flaggedPayments),
-      detail: "Not yet verified in sample batch",
+      value: String(sampleFlaggedPayments),
+      detail: "Sample data (Phase 4b)",
       href: "/payments",
     },
   ];
 
+  const recentTasks = tasks.slice(0, 5);
+
   return (
     <div className="space-y-6">
-      <Suspense fallback={null}>
-        <AccountStatusBanner />
-      </Suspense>
+      <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-emerald-900">
+          Signed in to <span className="font-semibold">{club.name}</span> as{" "}
+          <span className="font-semibold">{membership.position || membership.role}</span>{" "}
+          ({membership.role}).
+        </p>
+        {membership.role === "chair" && (
+          <Link
+            href="/admin"
+            className="shrink-0 text-xs font-semibold text-emerald-900 underline underline-offset-2"
+          >
+            Open Admin →
+          </Link>
+        )}
+      </div>
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Dashboard · {INITIAL_EVENTS[0]?.name}
+            Dashboard · {club.name}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
             Club overview
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Progress across portfolios and items waiting for review.
+            Live task counts across portfolios. Approvals and payments stay queued for Phases 4a &amp; 4b.
           </p>
         </div>
         <Link
@@ -155,7 +225,7 @@ export default function DashboardPage() {
             <p className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900">
               {stat.value}
             </p>
-            <p className="mt-1 text-xs text-slate-500">{stat.detail}</p>
+            <p className="mt-1 truncate text-xs text-slate-500">{stat.detail}</p>
           </Link>
         ))}
       </section>
@@ -164,102 +234,135 @@ export default function DashboardPage() {
         <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-slate-900">
-              Progress by portfolio
+              Tasks by portfolio
             </h2>
-            <Link
-              href="/admin"
-              className="text-xs font-medium text-slate-600 hover:text-slate-900"
-            >
-              Manage portfolios →
-            </Link>
+            {membership.role === "chair" && (
+              <Link
+                href="/admin"
+                className="text-xs font-medium text-slate-600 hover:text-slate-900"
+              >
+                Manage portfolios →
+              </Link>
+            )}
           </div>
 
-          <div className="mt-4 space-y-4">
-            {portfolioProgress.map(({ portfolio, total, done, inReview, percent }) => (
-              <div key={portfolio.id} className="space-y-1.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {portfolio.name}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {portfolio.leadName} · {portfolio.leadPosition}
-                    </p>
-                  </div>
-                  <div className="text-right text-xs tabular-nums text-slate-600">
-                    <span className="font-semibold text-slate-900">
-                      {done}/{total} approved
-                    </span>
-                    {inReview > 0 && (
-                      <span className="ml-2 text-amber-700">
-                        · {inReview} in review
+          {portfolioProgress.length === 0 ? (
+            <p className="mt-4 rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+              No portfolios yet. Once created, task counts appear here.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-4">
+              {portfolioProgress.map(({ portfolio, lead, total, inProgress, percent }) => (
+                <div key={portfolio.id} className="space-y-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {portfolio.name}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {lead
+                          ? `${lead.name} · ${lead.position || "Lead"}`
+                          : "No lead assigned"}
+                      </p>
+                    </div>
+                    <div className="text-right text-xs tabular-nums text-slate-600">
+                      <span className="font-semibold text-slate-900">
+                        {total} task{total === 1 ? "" : "s"}
                       </span>
-                    )}
+                      {inProgress > 0 && (
+                        <span className="ml-2 text-blue-700">
+                          · {inProgress} in progress
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div
+                    className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
+                    role="progressbar"
+                    aria-valuenow={percent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${portfolio.name} active task ratio`}
+                  >
+                    <div
+                      className="h-full rounded-full bg-slate-900 transition-all"
+                      style={{ width: `${percent}%` }}
+                    />
                   </div>
                 </div>
-                <div
-                  className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
-                  role="progressbar"
-                  aria-valuenow={percent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`${portfolio.name} task approval progress`}
-                >
-                  <div
-                    className="h-full rounded-full bg-slate-900 transition-all"
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <h2 className="text-base font-semibold text-slate-900">
-            Pending approvals
+            Recent tasks
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Tasks waiting on lead or chair sign-off.
+            Latest tasks created in your club.
           </p>
 
-          <div className="mt-4 space-y-3">
-            {pendingApprovals.map((task) => {
-              const statusMeta = TASK_STATUS_META[task.status];
-              const portfolio = getPortfolioById(task.portfolioId);
-              const assignee = getMemberById(task.assigneeId);
-              return (
-                <Link
-                  key={task.id}
-                  href={`/tasks/${task.id}`}
-                  className="block rounded-lg border border-slate-200 p-3 transition-colors hover:border-slate-300 hover:bg-slate-50"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-500">
-                      {portfolio?.name}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusMeta.badgeClass}`}
-                    >
+          {recentTasks.length === 0 ? (
+            <p className="mt-4 rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+              No tasks yet.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {recentTasks.map((task) => {
+                const statusMeta = TASK_STATUS_META[task.status];
+                const portfolio = portfolios.find((p) => p.id === task.portfolio_id);
+                const assignee = task.assignee_id
+                  ? members.find((m) => m.user_id === task.assignee_id)
+                  : undefined;
+                return (
+                  <Link
+                    key={task.id}
+                    href={`/tasks/${task.id}`}
+                    className="block rounded-lg border border-slate-200 p-3 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-500">
+                        {portfolio?.name ?? "Portfolio"}
+                      </span>
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
-                        aria-hidden="true"
-                      />
-                      {statusMeta.label}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-sm font-semibold text-slate-900">
-                    {task.title}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {assignee?.name} · Due {task.due}
-                  </p>
-                </Link>
-              );
-            })}
-          </div>
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusMeta.badgeClass}`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
+                          aria-hidden="true"
+                        />
+                        {statusMeta.label}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-sm font-semibold text-slate-900">
+                      {task.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {assignee?.name ?? "Unassigned"} ·{" "}
+                      {task.due ? `Due ${formatShortDate(task.due)}` : "No due date"}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+          Loading dashboard...
+        </div>
+      }
+    >
+      <DashboardContent />
+    </Suspense>
   );
 }

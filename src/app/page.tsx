@@ -10,12 +10,12 @@ const QUICK_LINKS = [
   {
     href: "/tasks",
     title: "Tasks",
-    description: "Card list on phone, status board on desktop, with handoffs.",
+    description: "Create events and tasks, assign portfolio members, and track progress across portfolios.",
   },
   {
     href: "/payments",
     title: "Payments",
-    description: "Batch upload preview and verification results table.",
+    description: "Batch upload preview and verification results table (sample data).",
   },
   {
     href: "/admin",
@@ -36,7 +36,7 @@ export default function Home() {
     <div className="space-y-6">
       <header className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Phase 3a · Login &amp; club setup
+          Phase 3b · Tasks
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
           {CLUB_NAME}

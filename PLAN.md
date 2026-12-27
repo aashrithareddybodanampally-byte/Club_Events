@@ -92,7 +92,7 @@ Other reads and writes use the Supabase client under row-level security.
 
 ## 6. Phases
 
-Status: Phase 3a implemented (lint, `tests/permissions.test.ts`, and build pass; awaiting migration run in Supabase SQL editor and manual two-account check).
+Status: Phase 3b implemented (lint, 22 tests in `tests/permissions.test.ts`, and build pass; awaiting `0002_tasks.sql` run in Supabase SQL editor and manual chair/lead/coordinator check).
 
 ### Phase 1: Codebase setup
 **Goal:** an empty app that runs and tests.

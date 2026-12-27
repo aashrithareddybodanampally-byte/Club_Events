@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { getSessionClubContext } from "@/lib/auth";
+import { createServerSupabaseClient } from "@/lib/supabase-server";
 import {
-  getTaskById,
-  INITIAL_TASK_UPDATES,
-  INITIAL_TASKS,
-} from "@/lib/mock";
+  normalizeMemberRows,
+  type ClubEventRow,
+  type PortfolioRow,
+  type TaskRow,
+  type TaskUpdateRow,
+} from "@/lib/tasks";
 import TaskDetailClient from "./TaskDetailClient";
-
-export function generateStaticParams() {
-  return INITIAL_TASKS.map((task) => ({ id: task.id }));
-}
 
 async function TaskDetailLoader({
   params,
@@ -17,14 +17,116 @@ async function TaskDetailLoader({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const task = getTaskById(id);
+  const { user, membership, club } = await getSessionClubContext();
 
-  if (!task) {
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+        <h1 className="text-xl font-semibold text-slate-900">Sign in to view task</h1>
+        <p className="text-sm text-slate-600">
+          Log in with your club account to view this task.
+        </p>
+        <Link
+          href={`/login?next=${encodeURIComponent(`/tasks/${id}`)}`}
+          className="inline-flex rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+        >
+          Log in / Sign up
+        </Link>
+      </div>
+    );
+  }
+
+  if (!membership || !club) {
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+        <h1 className="text-xl font-semibold text-slate-900">No club yet</h1>
+        <p className="text-sm text-slate-600">
+          Join or create a club to view tasks.
+        </p>
+        <Link
+          href="/dashboard"
+          className="inline-flex rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+        >
+          Go to dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const [taskRes, updatesRes, eventsRes, portfoliosRes, membersRes, allTasksRes] =
+    await Promise.all([
+      supabase
+        .from("tasks")
+        .select(
+          "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+        )
+        .eq("id", id)
+        .eq("club_id", club.id)
+        .maybeSingle(),
+      supabase
+        .from("task_updates")
+        .select(
+          "id, task_id, club_id, author_id, comment, file_path, from_status, to_status, created_at"
+        )
+        .eq("task_id", id)
+        .eq("club_id", club.id)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("events")
+        .select("id, club_id, name, date, created_at")
+        .eq("club_id", club.id)
+        .order("date", { ascending: true, nullsFirst: false }),
+      supabase
+        .from("portfolios")
+        .select("id, club_id, name")
+        .eq("club_id", club.id)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("memberships")
+        .select(
+          "id, club_id, user_id, portfolio_id, role, position, active, profiles ( name, email )"
+        )
+        .eq("club_id", club.id)
+        .eq("active", true),
+      supabase
+        .from("tasks")
+        .select(
+          "id, club_id, event_id, portfolio_id, assignee_id, title, description, due, status, needs_chair_approval, blocked_by, created_by, created_at, updated_at"
+        )
+        .eq("club_id", club.id)
+        .order("created_at", { ascending: false }),
+    ]);
+
+  const loadError =
+    taskRes.error?.message ||
+    updatesRes.error?.message ||
+    eventsRes.error?.message ||
+    portfoliosRes.error?.message ||
+    membersRes.error?.message ||
+    allTasksRes.error?.message;
+
+  if (loadError) {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 space-y-2">
+        <h1 className="text-lg font-semibold text-rose-900">Could not load task</h1>
+        <p className="text-sm text-rose-800">{loadError}</p>
+        <Link
+          href="/tasks"
+          className="mt-2 inline-flex text-sm font-medium text-rose-900 underline underline-offset-2"
+        >
+          ← Back to tasks
+        </Link>
+      </div>
+    );
+  }
+
+  if (!taskRes.data) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
         <h1 className="text-xl font-semibold text-slate-900">Task not found</h1>
         <p className="mt-2 text-sm text-slate-600">
-          This sample task ID does not exist in <code className="font-mono">src/lib/mock.ts</code>.
+          This task does not exist or belongs to another club.
         </p>
         <Link
           href="/tasks"
@@ -36,13 +138,24 @@ async function TaskDetailLoader({
     );
   }
 
-  const updates = INITIAL_TASK_UPDATES.filter((u) => u.taskId === task.id);
-  return <TaskDetailClient initialTask={task} initialUpdates={updates} />;
+  return (
+    <TaskDetailClient
+      actor={membership}
+      initialTask={taskRes.data as TaskRow}
+      initialUpdates={(updatesRes.data ?? []) as TaskUpdateRow[]}
+      events={(eventsRes.data ?? []) as ClubEventRow[]}
+      portfolios={(portfoliosRes.data ?? []) as PortfolioRow[]}
+      members={normalizeMemberRows(membersRes.data ?? [])}
+      allTasks={(allTasksRes.data ?? []) as TaskRow[]}
+    />
+  );
 }
 
 export default function TaskDetailPage({
   params,
-}: PageProps<"/tasks/[id]">) {
+}: {
+  params: Promise<{ id: string }>;
+}) {
   return (
     <Suspense
       fallback={
