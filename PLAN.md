@@ -66,7 +66,7 @@ A web app where a college club runs events together. The chair sets up portfolio
 Other reads and writes use the Supabase client under row-level security.
 
 ## 4. Environment and services
-- Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only)
+- Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (server only)
 - Services: Supabase, Vercel, GitHub
 
 ## 5. Target structure
@@ -92,7 +92,7 @@ Other reads and writes use the Supabase client under row-level security.
 
 ## 6. Phases
 
-Status: Phase 2 implemented (awaiting manual browser check at 375px and desktop width).
+Status: Phase 3a implemented (lint, `tests/permissions.test.ts`, and build pass; awaiting migration run in Supabase SQL editor and manual two-account check).
 
 ### Phase 1: Codebase setup
 **Goal:** an empty app that runs and tests.

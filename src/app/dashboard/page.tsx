@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import CreateClubForm from "@/components/CreateClubForm";
+import { getSessionClubContext } from "@/lib/auth";
 import {
   getMemberById,
   getPortfolioById,
@@ -8,6 +11,62 @@ import {
   INITIAL_TASKS,
   TASK_STATUS_META,
 } from "@/lib/mock";
+
+async function AccountStatusBanner() {
+  const { user, membership, club } = await getSessionClubContext();
+
+  if (!user) {
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-slate-900">
+            Sign in to set up your club
+          </p>
+          <p className="text-xs text-slate-600">
+            Dashboard metrics below still show sample data until Phase 3b.
+          </p>
+        </div>
+        <Link
+          href="/login"
+          className="inline-flex w-fit shrink-0 items-center rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
+        >
+          Log in / Sign up
+        </Link>
+      </div>
+    );
+  }
+
+  if (!membership || !club) {
+    return (
+      <CreateClubForm
+        title="Create your club"
+        description={`Signed in as ${user.email}. You are not in a club yet — create one to become its chair, or open an invite link from your chair.`}
+        redirectTo="/admin"
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-emerald-900">
+        Signed in to <span className="font-semibold">{club.name}</span> as{" "}
+        <span className="font-semibold">{membership.position || membership.role}</span>{" "}
+        ({membership.role}).
+        <span className="ml-1 text-xs text-emerald-800">
+          Task and payment figures below remain sample data until Phases 3b &amp; 4b.
+        </span>
+      </p>
+      {membership.role === "chair" && (
+        <Link
+          href="/admin"
+          className="shrink-0 text-xs font-semibold text-emerald-900 underline underline-offset-2"
+        >
+          Open Admin →
+        </Link>
+      )}
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const totalTasks = INITIAL_TASKS.length;
@@ -61,6 +120,10 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <Suspense fallback={null}>
+        <AccountStatusBanner />
+      </Suspense>
+
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">

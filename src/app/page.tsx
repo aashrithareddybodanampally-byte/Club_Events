@@ -20,12 +20,12 @@ const QUICK_LINKS = [
   {
     href: "/admin",
     title: "Admin",
-    description: "Portfolios, leads, and sample single-use invite links.",
+    description: "Chair-only setup for portfolios, leads, single-use invites, and chair transfer.",
   },
   {
     href: "/login",
     title: "Log in",
-    description: "Sign-in and sign-up screen preview (no auth wired yet).",
+    description: "Sign up, log in, or log out with email and password.",
   },
 ];
 
@@ -36,7 +36,7 @@ export default function Home() {
     <div className="space-y-6">
       <header className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Phase 2 · UI Prototype
+          Phase 3a · Login &amp; club setup
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
           {CLUB_NAME}

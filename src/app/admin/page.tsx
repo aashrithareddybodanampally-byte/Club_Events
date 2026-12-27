@@ -1,224 +1,149 @@
-"use client";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import AdminConsole, {
+  type AdminActivityRecord,
+  type AdminMemberRecord,
+} from "@/components/AdminConsole";
+import CreateClubForm from "@/components/CreateClubForm";
+import type { AdminInviteRecord } from "@/components/InviteForm";
+import type { AdminPortfolioRecord } from "@/components/PortfolioForm";
+import { getSessionClubContext } from "@/lib/auth";
+import { canAccessAdmin, type Role } from "@/lib/permissions";
+import { createServerSupabaseClient } from "@/lib/supabase-server";
 
-import { useState } from "react";
-import InviteForm from "@/components/InviteForm";
-import PortfolioForm from "@/components/PortfolioForm";
-import {
-  INITIAL_INVITES,
-  INITIAL_PORTFOLIOS,
-  INITIAL_TASKS,
-  ROLE_LABELS,
-  type Invite,
-  type Portfolio,
-} from "@/lib/mock";
+async function AdminContent() {
+  const { user, membership, club } = await getSessionClubContext();
 
-export default function AdminPage() {
-  const [portfolios, setPortfolios] = useState<Portfolio[]>(INITIAL_PORTFOLIOS);
-  const [invites, setInvites] = useState<Invite[]>(INITIAL_INVITES);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  if (!user) {
+    redirect("/login?next=/admin");
+  }
 
-  const handleRenameStart = (portfolio: Portfolio) => {
-    setEditingId(portfolio.id);
-    setEditName(portfolio.name);
-  };
+  if (!membership || !club) {
+    return (
+      <div className="mx-auto max-w-xl space-y-6">
+        <header>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Admin · Setup
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+            Start your club
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Signed in as <span className="font-medium text-slate-900">{user.email}</span>.
+          </p>
+        </header>
 
-  const handleRenameSave = (id: string) => {
-    const clean = editName.trim();
-    if (!clean) return;
-    setPortfolios((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, name: clean } : p))
+        <CreateClubForm redirectTo="/admin" />
+
+        <p className="text-xs text-slate-500">
+          Joining an existing club? Open the invite link shared by your chair instead of creating a new club.
+        </p>
+      </div>
     );
-    setEditingId(null);
-    setEditName("");
-  };
+  }
 
-  const handleRemovePortfolio = (id: string) => {
-    setPortfolios((prev) => prev.filter((p) => p.id !== id));
-  };
+  if (!canAccessAdmin(membership, club.id)) {
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-rose-200 bg-white p-6 space-y-4">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-wide text-rose-700">
+            Access restricted
+          </p>
+          <h1 className="text-xl font-semibold text-slate-900">
+            Chair permission required
+          </h1>
+          <p className="text-sm text-slate-600">
+            You are signed in as <span className="font-medium text-slate-900">{membership.role}</span> in{" "}
+            <span className="font-medium text-slate-900">{club.name}</span>. Only the club chair can open Admin, manage portfolios, create invites, or transfer roles.
+          </p>
+        </div>
 
-  const handleCopyInvite = async (token: string) => {
-    const link = `/invite/${token}`;
-    try {
-      await navigator.clipboard.writeText(link);
-    } catch {
-      // Clipboard may be unavailable in non-HTTPS contexts; still show feedback.
-    }
-    setCopiedToken(token);
-  };
+        <Link
+          href="/dashboard"
+          className="inline-flex rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+        >
+          Back to dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const [portRes, memRes, invRes, actRes] = await Promise.all([
+    supabase
+      .from("portfolios")
+      .select("id, club_id, name, created_at")
+      .eq("club_id", club.id)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("memberships")
+      .select(
+        "id, club_id, user_id, portfolio_id, role, position, active, profiles ( name, email )"
+      )
+      .eq("club_id", club.id)
+      .eq("active", true)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("invites")
+      .select("id, club_id, email, portfolio_id, role, position, expires_at, used_at, created_at")
+      .eq("club_id", club.id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("activity_log")
+      .select("id, action, target, actor_id, metadata, created_at")
+      .eq("club_id", club.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+
+  const members: AdminMemberRecord[] = (memRes.data ?? []).map((row) => {
+    const rawProfile = row.profiles as
+      | { name: string; email: string }
+      | { name: string; email: string }[]
+      | null;
+    const profile = Array.isArray(rawProfile) ? rawProfile[0] : rawProfile;
+    return {
+      id: row.id,
+      club_id: row.club_id,
+      user_id: row.user_id,
+      portfolio_id: row.portfolio_id,
+      role: row.role as Role,
+      position: row.position,
+      active: row.active,
+      name: profile?.name || profile?.email || "Member",
+      email: profile?.email || "",
+    };
+  });
 
   return (
-    <div className="space-y-6">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Admin · Chair view (sample)
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-          Portfolios and invites
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Create portfolios, name leads, and generate single-use invite links.
-          Changes stay in this browser session only until Phase 3a.
-        </p>
-      </header>
+    <AdminConsole
+      clubId={club.id}
+      clubName={club.name}
+      currentUserId={user.id}
+      initialNowMs={getCurrentTimeMs()}
+      initialPortfolios={(portRes.data ?? []) as AdminPortfolioRecord[]}
+      initialMembers={members}
+      initialInvites={(invRes.data ?? []) as AdminInviteRecord[]}
+      initialActivity={(actRes.data ?? []) as AdminActivityRecord[]}
+    />
+  );
+}
 
-      <PortfolioForm
-        onCreate={(portfolio) => setPortfolios((prev) => [...prev, portfolio])}
-      />
+function getCurrentTimeMs(): number {
+  return Date.now();
+}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-900">
-            Active portfolios ({portfolios.length})
-          </h2>
-          <span className="text-xs text-slate-500">Sample state</span>
+export default function AdminPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+          Loading admin console...
         </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {portfolios.map((portfolio) => {
-            const taskCount = INITIAL_TASKS.filter(
-              (t) => t.portfolioId === portfolio.id
-            ).length;
-            const isEditing = editingId === portfolio.id;
-
-            return (
-              <div
-                key={portfolio.id}
-                className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 p-4"
-              >
-                <div>
-                  {isEditing ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="text"
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        aria-label="Rename portfolio"
-                        className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleRenameSave(portfolio.id)}
-                        className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-                      >
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-semibold text-slate-900">
-                          {portfolio.name}
-                        </h3>
-                        <p className="mt-0.5 text-xs text-slate-600">
-                          {portfolio.leadName} · {portfolio.leadPosition}
-                        </p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 tabular-nums">
-                        {taskCount} task{taskCount === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {!isEditing && (
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleRenameStart(portfolio)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      Rename
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePortfolio(portfolio.id)}
-                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <InviteForm
-        portfolios={portfolios}
-        onCreate={(invite) => setInvites((prev) => [invite, ...prev])}
-      />
-
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <h2 className="text-base font-semibold text-slate-900">
-          Invite links ({invites.length})
-        </h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Links shown below are mock previews; accepting invites is built in Phase 3a.
-        </p>
-
-        <div className="mt-4 space-y-3">
-          {invites.map((invite) => {
-            const portfolio = portfolios.find((p) => p.id === invite.portfolioId);
-            const used = Boolean(invite.usedAt);
-            return (
-              <div
-                key={invite.id}
-                className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-semibold text-slate-900">
-                      {invite.email}
-                    </p>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                        used
-                          ? "border-slate-200 bg-slate-100 text-slate-600"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      }`}
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          used ? "bg-slate-400" : "bg-emerald-600"
-                        }`}
-                        aria-hidden="true"
-                      />
-                      {used ? "Used" : "Pending"}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600">
-                    {ROLE_LABELS[invite.role]} · {invite.position}
-                    {portfolio ? ` · ${portfolio.name}` : ""} · Expires {invite.expiresAt}
-                  </p>
-                  <p className="truncate font-mono text-[11px] text-slate-500">
-                    /invite/{invite.token}
-                  </p>
-                </div>
-
-                {!used && (
-                  <button
-                    type="button"
-                    onClick={() => handleCopyInvite(invite.token)}
-                    className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    {copiedToken === invite.token ? "Link copied" : "Copy link"}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-    </div>
+      }
+    >
+      <AdminContent />
+    </Suspense>
   );
 }

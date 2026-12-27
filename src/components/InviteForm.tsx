@@ -1,47 +1,87 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import {
-  SAMPLE_CLUB_ID,
-  ROLE_LABELS,
-  type Invite,
-  type Portfolio,
-  type Role,
-} from "@/lib/mock";
+import type { AdminPortfolioRecord } from "@/components/PortfolioForm";
+import type { InviteRole } from "@/lib/permissions";
 
-interface InviteFormProps {
-  portfolios: Portfolio[];
-  onCreate: (invite: Invite) => void;
+export interface AdminInviteRecord {
+  id: string;
+  club_id: string;
+  email: string;
+  portfolio_id: string | null;
+  role: InviteRole;
+  position: string;
+  expires_at: string;
+  used_at: string | null;
+  created_at: string;
 }
 
-const INVITE_ROLES: Role[] = ["lead", "coordinator", "treasurer", "chair"];
+interface InviteFormProps {
+  portfolios: AdminPortfolioRecord[];
+  onCreated: (invite: AdminInviteRecord, inviteUrl: string) => void;
+}
 
-export default function InviteForm({ portfolios, onCreate }: InviteFormProps) {
+const INVITE_ROLE_OPTIONS: { value: InviteRole; label: string }[] = [
+  { value: "lead", label: "Lead" },
+  { value: "coordinator", label: "Coordinator" },
+  { value: "treasurer", label: "Treasurer" },
+];
+
+export default function InviteForm({ portfolios, onCreated }: InviteFormProps) {
   const [email, setEmail] = useState("");
   const [portfolioId, setPortfolioId] = useState(portfolios[0]?.id ?? "");
-  const [role, setRole] = useState<Role>("coordinator");
+  const [role, setRole] = useState<InviteRole>("lead");
   const [position, setPosition] = useState("");
+  const [expiresInDays, setExpiresInDays] = useState(7);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const effectivePortfolioId =
+    portfolioId && portfolios.some((p) => p.id === portfolioId)
+      ? portfolioId
+      : portfolios[0]?.id ?? "";
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const cleanEmail = email.trim();
     if (!cleanEmail) return;
 
-    const stamp = Date.now().toString(36);
-    onCreate({
-      id: `inv-sample-${stamp}`,
-      clubId: SAMPLE_CLUB_ID,
-      email: cleanEmail,
-      portfolioId: role === "chair" ? null : portfolioId || null,
-      role,
-      position: position.trim() || ROLE_LABELS[role],
-      token: `demo-invite-${stamp}`,
-      expiresAt: "2027-01-15",
-      usedAt: null,
-    });
+    setSubmitting(true);
+    setError(null);
 
-    setEmail("");
-    setPosition("");
+    try {
+      const response = await fetch("/api/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: cleanEmail,
+          role,
+          portfolioId: role === "treasurer" && !portfolioId ? null : effectivePortfolioId || null,
+          position: position.trim(),
+          expiresInDays,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        invite?: AdminInviteRecord;
+        inviteUrl?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !data.invite || !data.inviteUrl) {
+        setError(data.error || "Could not create invite link.");
+        setSubmitting(false);
+        return;
+      }
+
+      onCreated(data.invite, data.inviteUrl);
+      setEmail("");
+      setPosition("");
+    } catch {
+      setError("Network error while creating invite link.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -50,9 +90,9 @@ export default function InviteForm({ portfolios, onCreate }: InviteFormProps) {
       className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
     >
       <div>
-        <h2 className="text-base font-semibold text-slate-900">Generate invite link</h2>
+        <h2 className="text-base font-semibold text-slate-900">Create invite link</h2>
         <p className="text-xs text-slate-500">
-          Creates a sample single-use invite preview. Real tokens arrive in Phase 3a.
+          Generates a single-use, expiring link bound to the invited email address. Use Transfer chair below to hand off the chair role.
         </p>
       </div>
 
@@ -79,12 +119,12 @@ export default function InviteForm({ portfolios, onCreate }: InviteFormProps) {
           <select
             id="invite-role"
             value={role}
-            onChange={(e) => setRole(e.target.value as Role)}
+            onChange={(e) => setRole(e.target.value as InviteRole)}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
           >
-            {INVITE_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABELS[r]}
+            {INVITE_ROLE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -92,15 +132,15 @@ export default function InviteForm({ portfolios, onCreate }: InviteFormProps) {
 
         <div>
           <label htmlFor="invite-portfolio" className="block text-sm font-medium text-slate-700">
-            Portfolio
+            Portfolio {role === "treasurer" ? "(optional)" : ""}
           </label>
           <select
             id="invite-portfolio"
             value={portfolioId}
-            disabled={role === "chair"}
             onChange={(e) => setPortfolioId(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
           >
+            <option value="">No portfolio</option>
             {portfolios.map((port) => (
               <option key={port.id} value={port.id}>
                 {port.name}
@@ -116,20 +156,46 @@ export default function InviteForm({ portfolios, onCreate }: InviteFormProps) {
           <input
             id="invite-position"
             type="text"
+            maxLength={100}
             value={position}
             onChange={(e) => setPosition(e.target.value)}
-            placeholder="e.g. Sponsorship Coordinator"
+            placeholder="e.g. Creative Lead"
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="invite-expiry" className="block text-sm font-medium text-slate-700">
+            Expires in (days)
+          </label>
+          <input
+            id="invite-expiry"
+            type="number"
+            min={1}
+            max={30}
+            value={expiresInDays}
+            onChange={(e) => setExpiresInDays(Number(e.target.value) || 7)}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
           />
         </div>
       </div>
 
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+        >
+          {error}
+        </p>
+      )}
+
       <div className="flex justify-end">
         <button
           type="submit"
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          disabled={submitting}
+          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
         >
-          Create sample invite
+          {submitting ? "Creating..." : "Generate invite link"}
         </button>
       </div>
     </form>
