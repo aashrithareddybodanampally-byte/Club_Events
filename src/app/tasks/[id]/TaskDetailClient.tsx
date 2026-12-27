@@ -10,6 +10,11 @@ import {
   type MembershipContext,
   type TaskStatus,
 } from "@/lib/permissions";
+import {
+  ALLOWED_TASK_FILE_MIME_TYPES,
+  MAX_TASK_FILE_BYTES,
+  TASK_FILE_BUCKET,
+} from "@/lib/storage";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import {
   formatShortDate,
@@ -50,15 +55,6 @@ interface TransitionOptions {
   filePath?: string | null;
   link?: string | null;
 }
-
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_FILE_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/gif",
-  "application/pdf",
-];
 
 function formatDateTime(iso: string): string {
   const date = new Date(iso);
@@ -254,11 +250,15 @@ export default function TaskDetailClient({
     }
 
     if (selectedFile) {
-      if (!ALLOWED_FILE_TYPES.includes(selectedFile.type)) {
+      if (
+        !(ALLOWED_TASK_FILE_MIME_TYPES as readonly string[]).includes(
+          selectedFile.type
+        )
+      ) {
         setError("File must be a PNG, JPG, WEBP, GIF, or PDF.");
         return;
       }
-      if (selectedFile.size > MAX_FILE_BYTES) {
+      if (selectedFile.size > MAX_TASK_FILE_BYTES) {
         setError("File must be 5 MB or smaller.");
         return;
       }
@@ -278,7 +278,7 @@ export default function TaskDetailClient({
               : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
           uploadedPath = `${actor.clubId}/${task.id}/${randomPart}-${safeName}`;
           const { error: uploadError } = await supabase.storage
-            .from("task-files")
+            .from(TASK_FILE_BUCKET)
             .upload(uploadedPath, selectedFile, {
               contentType: selectedFile.type,
               upsert: false,

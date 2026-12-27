@@ -131,7 +131,9 @@ async function DashboardContent() {
         <p className="text-xs text-rose-700">
           Make sure you have run <code className="font-mono">supabase/migrations/0002_tasks.sql</code>,{" "}
           <code className="font-mono">supabase/migrations/0003_approval.sql</code>, and{" "}
-          <code className="font-mono">supabase/migrations/0004_payments.sql</code> in the Supabase SQL editor.
+          <code className="font-mono">supabase/migrations/0004_payments.sql</code>, and{" "}
+          <code className="font-mono">supabase/migrations/0005_fixes.sql</code> in the
+          Supabase SQL editor.
         </p>
       </div>
     );

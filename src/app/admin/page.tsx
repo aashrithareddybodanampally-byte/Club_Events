@@ -97,6 +97,29 @@ async function AdminContent() {
       .limit(20),
   ]);
 
+  const loadError =
+    portRes.error?.message ||
+    memRes.error?.message ||
+    invRes.error?.message ||
+    actRes.error?.message;
+
+  if (loadError) {
+    return (
+      <div className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50 p-6">
+        <h1 className="text-lg font-semibold text-rose-900">
+          Could not load admin console
+        </h1>
+        <p className="text-sm text-rose-800">{loadError}</p>
+        <p className="text-xs text-rose-700">
+          Make sure you have run{" "}
+          <code className="font-mono">supabase/migrations/0001_core.sql</code> through{" "}
+          <code className="font-mono">supabase/migrations/0005_fixes.sql</code> in the
+          Supabase SQL editor, in order.
+        </p>
+      </div>
+    );
+  }
+
   const members: AdminMemberRecord[] = (memRes.data ?? []).map((row) => {
     const rawProfile = row.profiles as
       | { name: string; email: string }

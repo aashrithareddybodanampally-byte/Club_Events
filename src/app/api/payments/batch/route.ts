@@ -3,7 +3,7 @@ import { getSessionClubContext } from "@/lib/auth";
 import { cleanUtr, normalizeAmount } from "@/lib/money";
 import {
   isIsoDateString,
-  isSafeClubStoragePath,
+  isSafePaymentStoragePath,
   isUuid,
   MAX_CLAIMS_PER_BATCH,
   MAX_STATEMENT_ROWS,
@@ -67,9 +67,12 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    if (!isSafeClubStoragePath(membership.clubId, sheetPath)) {
+    if (!isSafePaymentStoragePath(membership.clubId, sheetPath, "sheet")) {
       return NextResponse.json(
-        { error: "Claims sheet path must be inside your club storage folder." },
+        {
+          error:
+            "Claims sheet path must be inside your club's payment-batches sheet folder (.xlsx or .csv).",
+        },
         { status: 400 }
       );
     }
@@ -156,9 +159,25 @@ export async function POST(request: NextRequest) {
       const rawHash = readText(item.screenshotHash ?? item.screenshot_hash).toLowerCase();
       const screenshotHash = rawHash || null;
 
-      if (screenshotPath && !isSafeClubStoragePath(membership.clubId, screenshotPath)) {
+      if (
+        screenshotPath &&
+        !isSafePaymentStoragePath(membership.clubId, screenshotPath, "screenshots")
+      ) {
         return NextResponse.json(
-          { error: `Claim ${i + 1}: screenshot path must be inside your club storage folder.` },
+          {
+            error: `Claim ${i + 1}: screenshot path must be inside your club's payment-batches screenshots folder.`,
+          },
+          { status: 400 }
+        );
+      }
+      if (
+        screenshotPath &&
+        screenshotPath.split("/")[2] !== sheetPath.split("/")[2]
+      ) {
+        return NextResponse.json(
+          {
+            error: `Claim ${i + 1}: screenshot must belong to the same payment batch folder as the claims sheet.`,
+          },
           { status: 400 }
         );
       }

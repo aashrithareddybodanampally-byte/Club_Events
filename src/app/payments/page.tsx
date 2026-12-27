@@ -115,8 +115,10 @@ async function PaymentsContent() {
         </h1>
         <p className="text-sm text-rose-800">{loadError}</p>
         <p className="text-xs text-rose-700">
-          Make sure you have run <code className="font-mono">supabase/migrations/0004_payments.sql</code>{" "}
-          in the Supabase SQL editor after the earlier migrations.
+          Make sure you have run{" "}
+          <code className="font-mono">supabase/migrations/0004_payments.sql</code> and{" "}
+          <code className="font-mono">supabase/migrations/0005_fixes.sql</code> in the
+          Supabase SQL editor after the earlier migrations.
         </p>
       </div>
     );

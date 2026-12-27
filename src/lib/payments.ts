@@ -1,5 +1,10 @@
 import { normalizeAmount } from "@/lib/money";
 
+export {
+  isSafeClubStoragePath,
+  isSafePaymentStoragePath,
+} from "@/lib/storage";
+
 export type PaymentStatus =
   | "verified"
   | "not_found"
@@ -166,15 +171,6 @@ export function isIsoDateString(value: unknown): value is string {
     date.getUTCMonth() === month - 1 &&
     date.getUTCDate() === day
   );
-}
-
-export function isSafeClubStoragePath(clubId: string, path: unknown): path is string {
-  if (typeof path !== "string") return false;
-  const value = path.trim();
-  if (!clubId || value.length < 1 || value.length > 500) return false;
-  if (!value.startsWith(`${clubId}/`)) return false;
-  if (value.includes("..") || value.includes("\\")) return false;
-  return /^[A-Za-z0-9/_\-.]+$/.test(value);
 }
 
 export function mergePaymentRows<T extends PaymentRow & { screenshotUrl?: string | null }>(

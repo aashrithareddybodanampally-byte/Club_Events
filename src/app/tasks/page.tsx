@@ -87,8 +87,11 @@ async function TasksContent() {
         <h1 className="text-lg font-semibold text-rose-900">Could not load tasks</h1>
         <p className="text-sm text-rose-800">{loadError}</p>
         <p className="text-xs text-rose-700">
-          Make sure you have run <code className="font-mono">supabase/migrations/0002_tasks.sql</code> and{" "}
-          <code className="font-mono">supabase/migrations/0003_approval.sql</code> in the Supabase SQL editor.
+          Make sure you have run{" "}
+          <code className="font-mono">supabase/migrations/0002_tasks.sql</code>,{" "}
+          <code className="font-mono">supabase/migrations/0003_approval.sql</code>, and{" "}
+          <code className="font-mono">supabase/migrations/0005_fixes.sql</code> in the
+          Supabase SQL editor.
         </p>
       </div>
     );

@@ -1,4 +1,4 @@
-# Phase 4b manual-test fixtures (made-up data)
+# Manual-test payment fixtures (made-up data)
 
 All names, UTRs, amounts, and dates here are invented for testing payment verification.
 

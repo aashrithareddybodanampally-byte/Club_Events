@@ -201,31 +201,7 @@ export async function PATCH(
       return NextResponse.json({ error: updateError.message }, { status: 400 });
     }
 
-    // Record status transition in task_updates when status actually changed.
-    let statusUpdate = null;
-    if (patch.status && patch.status !== existing.status) {
-      const comment =
-        typeof payload.comment === "string" && payload.comment.trim()
-          ? payload.comment.trim()
-          : `Moved task from ${existing.status.replace("_", " ")} to ${patch.status.replace("_", " ")}.`;
-
-      const { data: logRow } = await supabase
-        .from("task_updates")
-        .insert({
-          task_id: id,
-          club_id: membership.clubId,
-          author_id: user.id,
-          comment,
-          from_status: existing.status,
-          to_status: patch.status,
-        })
-        .select("id, task_id, club_id, author_id, comment, file_path, from_status, to_status, created_at")
-        .single();
-
-      statusUpdate = logRow;
-    }
-
-    return NextResponse.json({ task: updated, update: statusUpdate });
+    return NextResponse.json({ task: updated, update: null });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unable to update task.";
     return NextResponse.json({ error: message }, { status: 500 });

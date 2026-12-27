@@ -74,7 +74,7 @@ Other reads and writes use the Supabase client under row-level security.
 .
 ├── PLAN.md
 ├── .env.example
-├── supabase/migrations/  0001_core.sql  0002_tasks.sql  0003_approval.sql  0004_payments.sql
+├── supabase/migrations/  0001_core.sql  0002_tasks.sql  0003_approval.sql  0004_payments.sql  0005_fixes.sql
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx  page.tsx  globals.css
@@ -86,13 +86,13 @@ Other reads and writes use the Supabase client under row-level security.
 │   │   ├── payments/page.tsx
 │   │   └── api/  invites/  tasks/  payments/
 │   ├── components/  Nav  TaskCard  TaskForm  PortfolioForm  InviteForm  UploadPanel  PaymentTable
-│   └── lib/  supabase.ts  permissions.ts  workflow.ts  parse.ts  ocr.ts  match.ts  mock.ts
+│   └── lib/  supabase.ts  permissions.ts  workflow.ts  parse.ts  ocr.ts  match.ts  storage.ts
 └── tests/  workflow.test.ts  match.test.ts  permissions.test.ts
 ```
 
 ## 6. Phases
 
-Status: Phase 4a implemented (lint, 31 tests across `tests/permissions.test.ts` and `tests/workflow.test.ts`, and build pass; awaiting `0003_approval.sql` run in Supabase SQL editor and manual approval/handoff check).
+Status: Phase 5 polish changes are in the working tree (lint, 59 tests across 4 test files, and build pass; awaiting `0003_approval.sql`–`0005_fixes.sql` run in Supabase SQL editor and manual browser/phone checks).
 
 ### Phase 1: Codebase setup
 **Goal:** an empty app that runs and tests.
@@ -161,10 +161,10 @@ Status: Phase 4a implemented (lint, 31 tests across `tests/permissions.test.ts` 
 ### Phase 5: Testing and polish
 **Goal:** safe and ready to demo.
 **Files:** `tests/*.test.ts`, affected pages, `README.md`
-- [ ] Loading, empty and error states
-- [ ] File type and size limits
+- [x] Loading, empty and error states
+- [x] File type and size limits
 - [ ] Check each role cannot reach others' data
-- [ ] README with setup and demo steps
+- [x] README with setup and demo steps
 - [ ] Deploy to Vercel
 
 **Verify:** `npm test && npm run build` pass. Run the full flow on a phone using the deployed link, with made-up payment data.

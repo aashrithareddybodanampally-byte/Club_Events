@@ -169,7 +169,7 @@ export default function NavClient({ clubName, userEmail, role }: NavClientProps)
               </button>
             </div>
           ) : (
-            <p>Phase 3a · Auth & club setup</p>
+            <p>College club workspace</p>
           )}
         </div>
       </aside>

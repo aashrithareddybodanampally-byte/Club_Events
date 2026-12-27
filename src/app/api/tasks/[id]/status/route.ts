@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionClubContext } from "@/lib/auth";
 import type { Role, TaskStatus } from "@/lib/permissions";
+import { isSafeTaskStoragePath } from "@/lib/storage";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { checkWorkflowTransition } from "@/lib/workflow";
 
@@ -72,9 +73,15 @@ export async function POST(
         { status: 400 }
       );
     }
-    if (link && !/^https?:\/\//i.test(link)) {
+    if (filePath && !isSafeTaskStoragePath(membership.clubId, id, filePath)) {
       return NextResponse.json(
-        { error: "Proof link must start with http:// or https://." },
+        { error: "Proof file path must be inside this task's storage folder." },
+        { status: 400 }
+      );
+    }
+    if (link && !/^https?:\/\/\S+$/i.test(link)) {
+      return NextResponse.json(
+        { error: "Proof link must start with http:// or https:// and contain no spaces." },
         { status: 400 }
       );
     }

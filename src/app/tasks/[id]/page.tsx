@@ -111,6 +111,13 @@ async function TaskDetailLoader({
       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 space-y-2">
         <h1 className="text-lg font-semibold text-rose-900">Could not load task</h1>
         <p className="text-sm text-rose-800">{loadError}</p>
+        <p className="text-xs text-rose-700">
+          Make sure you have run{" "}
+          <code className="font-mono">supabase/migrations/0002_tasks.sql</code>,{" "}
+          <code className="font-mono">supabase/migrations/0003_approval.sql</code>, and{" "}
+          <code className="font-mono">supabase/migrations/0005_fixes.sql</code> in the
+          Supabase SQL editor.
+        </p>
         <Link
           href="/tasks"
           className="mt-2 inline-flex text-sm font-medium text-rose-900 underline underline-offset-2"

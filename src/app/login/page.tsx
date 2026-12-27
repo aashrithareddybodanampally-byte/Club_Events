@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import LoginForm from "@/components/LoginForm";
 import { getSessionClubContext, sanitizeNextPath } from "@/lib/auth";
-import { CLUB_NAME } from "@/lib/mock";
+import { DEFAULT_CLUB_NAME } from "@/lib/branding";
 
 interface LoginPageProps {
   searchParams: Promise<{ next?: string; email?: string }>;
@@ -17,7 +17,7 @@ async function LoginContent({ searchParams }: LoginPageProps) {
     <div className="mx-auto max-w-md space-y-5 py-2 sm:py-6">
       <header className="text-center">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {club?.name ?? CLUB_NAME}
+          {club?.name ?? DEFAULT_CLUB_NAME}
         </p>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900">
           {user ? "Your account" : "Sign in to your club"}

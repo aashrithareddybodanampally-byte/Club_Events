@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CLUB_NAME, INITIAL_EVENTS } from "@/lib/mock";
+import { DEFAULT_CLUB_NAME } from "@/lib/branding";
 
 const QUICK_LINKS = [
   {
@@ -15,7 +15,7 @@ const QUICK_LINKS = [
   {
     href: "/payments",
     title: "Payments",
-    description: "Batch upload preview and verification results table (sample data).",
+    description: "Upload payment batches and review verification results against the bank statement.",
   },
   {
     href: "/admin",
@@ -30,26 +30,19 @@ const QUICK_LINKS = [
 ];
 
 export default function Home() {
-  const nextEvent = INITIAL_EVENTS[0];
-
   return (
     <div className="space-y-6">
       <header className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Phase 3b · Tasks
+          College club workspace
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-          {CLUB_NAME}
+          {DEFAULT_CLUB_NAME}
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
           Coordinate club portfolios, approve finished work before handoffs, and
-          review payment verification results for{" "}
-          <span className="font-medium text-slate-900">{nextEvent?.name}</span>.
-          Every screen below runs on sample data from{" "}
-          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800">
-            src/lib/mock.ts
-          </code>
-          .
+          review payment verification results against your club&apos;s bank
+          statement. Sign in to load your club&apos;s live events and tasks.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link
