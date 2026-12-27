@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import CreateClubForm from "@/components/CreateClubForm";
 import { getSessionClubContext } from "@/lib/auth";
-import { INITIAL_PAYMENTS } from "@/lib/mock";
+import { canViewPayments } from "@/lib/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import {
   formatShortDate,
@@ -16,9 +16,6 @@ import { checkWorkflowTransition, type WorkflowTaskState } from "@/lib/workflow"
 
 async function DashboardContent() {
   const { user, membership, club } = await getSessionClubContext();
-  const sampleFlaggedPayments = INITIAL_PAYMENTS.filter(
-    (p) => p.status !== "verified"
-  ).length;
 
   if (!user) {
     return (
@@ -44,23 +41,11 @@ async function DashboardContent() {
         </div>
 
         <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Flagged payments (sample)</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
-                {sampleFlaggedPayments}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Payment verification stays on sample data until Phase 4b.
-              </p>
-            </div>
-            <Link
-              href="/payments"
-              className="text-xs font-medium text-slate-700 underline underline-offset-2"
-            >
-              View sample payments →
-            </Link>
-          </div>
+          <p className="text-xs font-medium text-slate-500">Private club data</p>
+          <p className="mt-1 text-sm text-slate-700">
+            Payment claims, screenshots, and bank statement details are visible only to
+            your club&apos;s chair and treasurer once you sign in.
+          </p>
         </section>
       </div>
     );
@@ -106,11 +91,35 @@ async function DashboardContent() {
       .order("created_at", { ascending: false }),
   ]);
 
+  const canSeePayments = canViewPayments(membership, club.id);
+  let flaggedPaymentCount = 0;
+  let needsReviewPaymentCount = 0;
+  let paymentLoadError: string | null = null;
+
+  if (canSeePayments) {
+    const { data: paymentData, error: paymentError } = await supabase
+      .from("payments")
+      .select("status")
+      .eq("club_id", club.id);
+    if (paymentError) {
+      paymentLoadError = paymentError.message;
+    } else {
+      const statuses = ((paymentData ?? []) as { status: string }[]).map(
+        (row) => row.status
+      );
+      flaggedPaymentCount = statuses.filter((status) => status !== "verified").length;
+      needsReviewPaymentCount = statuses.filter(
+        (status) => status === "needs_review"
+      ).length;
+    }
+  }
+
   const loadError =
     eventsRes.error?.message ||
     portfoliosRes.error?.message ||
     membersRes.error?.message ||
-    tasksRes.error?.message;
+    tasksRes.error?.message ||
+    paymentLoadError;
 
   if (loadError) {
     return (
@@ -120,8 +129,9 @@ async function DashboardContent() {
         </h1>
         <p className="text-sm text-rose-800">{loadError}</p>
         <p className="text-xs text-rose-700">
-          Make sure you have run <code className="font-mono">supabase/migrations/0002_tasks.sql</code> and{" "}
-          <code className="font-mono">supabase/migrations/0003_approval.sql</code> in the Supabase SQL editor.
+          Make sure you have run <code className="font-mono">supabase/migrations/0002_tasks.sql</code>,{" "}
+          <code className="font-mono">supabase/migrations/0003_approval.sql</code>, and{" "}
+          <code className="font-mono">supabase/migrations/0004_payments.sql</code> in the Supabase SQL editor.
         </p>
       </div>
     );
@@ -200,13 +210,16 @@ async function DashboardContent() {
         : "No events created yet",
       href: "/tasks",
     },
-    {
-      label: "Flagged payments",
-      value: String(sampleFlaggedPayments),
-      detail: "Sample data (Phase 4b)",
-      href: "/payments",
-    },
   ];
+
+  if (canSeePayments) {
+    stats.push({
+      label: "Flagged payments",
+      value: String(flaggedPaymentCount),
+      detail: `${needsReviewPaymentCount} need manual review`,
+      href: "/payments",
+    });
+  }
 
   const recentTasks = tasks.slice(0, 5);
 
@@ -237,8 +250,8 @@ async function DashboardContent() {
             Club overview
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Live task counts and approval queues across portfolios. Payments stay on
-            sample data until Phase 4b.
+            Live task counts and approval queues across portfolios. Payment verification
+            is available to the chair and treasurer.
           </p>
         </div>
         <Link
@@ -306,7 +319,11 @@ async function DashboardContent() {
         )}
       </section>
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section
+        className={`grid grid-cols-2 gap-3 ${
+          stats.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
+        }`}
+      >
         {stats.map((stat) => (
           <Link
             key={stat.label}

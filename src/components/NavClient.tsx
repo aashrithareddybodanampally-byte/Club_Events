@@ -73,13 +73,18 @@ export default function NavClient({ clubName, userEmail, role }: NavClientProps)
   const [loggingOut, setLoggingOut] = useState(false);
 
   const isChair = role === "chair";
+  const canSeePayments = role === "chair" || role === "treasurer";
   const hasNoClub = Boolean(userEmail && !role);
 
   const items: { href: string; label: string; shortLabel: string; icon: IconName }[] = [
     { href: "/dashboard", label: "Dashboard", shortLabel: "Home", icon: "dashboard" },
     { href: "/tasks", label: "Tasks", shortLabel: "Tasks", icon: "tasks" },
-    { href: "/payments", label: "Payments", shortLabel: "Payments", icon: "payments" },
   ];
+
+  // Payments are restricted to the chair and treasurer.
+  if (canSeePayments) {
+    items.push({ href: "/payments", label: "Payments", shortLabel: "Payments", icon: "payments" });
+  }
 
   // Show Admin link to chairs or signed-in users with no club yet (so they can create one).
   if (isChair || hasNoClub) {
@@ -106,7 +111,14 @@ export default function NavClient({ clubName, userEmail, role }: NavClientProps)
     }
   };
 
-  const mobileColsClass = items.length >= 5 ? "grid-cols-5" : "grid-cols-4";
+  const mobileColsClass =
+    items.length >= 5
+      ? "grid-cols-5"
+      : items.length === 4
+        ? "grid-cols-4"
+        : items.length === 3
+          ? "grid-cols-3"
+          : "grid-cols-2";
 
   return (
     <>

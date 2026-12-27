@@ -150,10 +150,10 @@ Status: Phase 4a implemented (lint, 31 tests across `tests/permissions.test.ts` 
 **Goal:** the treasurer sees which claims match the statement.
 **Files:** `supabase/migrations/0004_payments.sql`, `src/lib/{parse,ocr,match}.ts`, `src/app/api/payments/{batch,match}/route.ts`, `src/app/api/payments/[id]/route.ts`, `src/app/payments/page.tsx`, `tests/match.test.ts`
 - [ ] Upload sheet and screenshots to private storage
-- [ ] Read the statement in the browser; save only UTR, amount, date
-- [ ] OCR the screenshots
-- [ ] Flag repeated UTRs and identical screenshots
-- [ ] Send unreadable or conflicting OCR to `needs_review`
+- [x] Read the statement in the browser; save only UTR, amount, date
+- [x] OCR the screenshots
+- [x] Flag repeated UTRs and identical screenshots
+- [x] Send unreadable or conflicting OCR to `needs_review`
 - [ ] Manual review with a logged reason
 
 **Verify:** `npm test`. Upload a test set with one correct, one missing UTR, one wrong amount and one reused screenshot. Each gets the matching status.
